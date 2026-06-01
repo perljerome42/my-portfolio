@@ -1,8 +1,8 @@
 <script setup>
 	
 	import {Notyf} from 'notyf';
-	import {ref} from 'vue';
-
+	import {ref, onMounted, onBeforeUnmount} from 'vue';
+	
 	const notyf = new Notyf();
 
 	const name = ref("")
@@ -14,6 +14,11 @@
 	const subject = "New message from Portfolio Contact Form";
 
 	const submitForm = async () => {
+
+		if(!recaptchaToken.value) {
+			notyf.error('Please verify you are a human');
+			return;
+		}
 
 		isLoading.value = true;
 
@@ -44,8 +49,59 @@
 			console.log(error);
 			isLoading.value = false;
 			notyf.error("Failed to send message");
+		} finally {
+			resetRecaptcha();
 		}
 	}
+
+	
+	/*reCAPTCHA Integration*/
+    const SITE_KEY = '6Lc-SgctAAAAAOPGCenmxH91uLxTVAO1ymBttsTK';  // Replace with your site key
+    const recaptchaContainer = ref(null);
+    const recaptchaWidgetId = ref(null);
+    const recaptchaToken = ref('');
+
+    function onRecaptchaSuccess(token) {
+        recaptchaToken.value = token;
+    }
+
+    function onRecaptchaExpired() {
+        recaptchaToken.value = '';
+    }
+
+    function renderRecaptcha() {
+        if (!window.grecaptcha) {
+            console.error('reCAPTCHA not loaded');
+            return;
+        }
+
+        recaptchaWidgetId.value = window.grecaptcha.render(recaptchaContainer.value, {
+            sitekey: SITE_KEY,
+            size: 'normal',
+            callback: onRecaptchaSuccess,
+            'expired-callback': onRecaptchaExpired,
+        });
+    }
+
+    function resetRecaptcha() {
+        if (recaptchaWidgetId.value !== null) {
+        	window.grecaptcha.reset(recaptchaWidgetId.value);
+        	recaptchaToken.value = '';
+        }
+    }
+
+    onMounted(() => {
+    const interval = setInterval(() => {
+        if (window.grecaptcha && window.grecaptcha.render) {
+            renderRecaptcha();
+            clearInterval(interval);
+        }
+    }, 100);
+
+      onBeforeUnmount(() => {
+          clearInterval(interval);
+      });
+  });
 
 </script>
 
@@ -74,8 +130,13 @@
 	                        <a href="https://gitlab.com/cbabbage0991" id="gitlab"><i class="fab fa-gitlab"></i></a>
 	                        <a href="https://github.com/cbabbage0991" id="github"><i class="fab fa-github"></i></a>
 	                    </div>
-	                    <button type="submit" class="submit-btn pl-5 pr-5" :disable="isLoading">{{isLoading ? "Sending": "Submit"}}</button>
+	                     <button type="submit" class="submit-btn pl-5 pr-5" :disable="isLoading">{{isLoading ? "Sending": "Submit"}}</button>
 	                </div>
+
+	                <div class="d-flex justify-content-end mt-2">
+	                	<div ref="recaptchaContainer"></div>
+	                </div>
+
 	            </form>
 	            
 	        </div>
